@@ -1,13 +1,28 @@
 import uuid
-
 from decimal import Decimal
 
-from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models.functions import Lower
+
+
+def money_field():
+    return models.DecimalField(
+        max_digits=16,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[
+            MinValueValidator(Decimal("0.00"))
+        ]
+    )
 
 
 class Invoice(models.Model):
+
+    class TaxType(models.TextChoices):
+        INTRA = "intra", "CGST + SGST"
+        INTER = "inter", "IGST"
 
     id = models.UUIDField(
         primary_key=True,
@@ -15,275 +30,122 @@ class Invoice(models.Model):
         editable=False
     )
 
-    # ==========================================
-    # COMPANY RELATION
-    # ==========================================
-
     company = models.ForeignKey(
         "companies.Company",
         on_delete=models.PROTECT,
         related_name="invoices"
     )
 
-    # ==========================================
-    # BASIC INVOICE DETAILS
-    # ==========================================
+    invoice_number = models.CharField(max_length=100)
 
-    invoice_number = models.CharField(
-        max_length=100
-    )
+    invoice_date = models.DateField(db_index=True)
 
-    invoice_date = models.DateField()
+    # Company Information
+    company_details = models.JSONField(default=dict)
 
-    financial_year = models.CharField(
-        max_length=10
-    )
-
-    due_date = models.DateField(
-        blank=True,
-        null=True
-    )
-
-    currency = models.CharField(
-        max_length=3,
-        default="INR"
-    )
-
-    # ==========================================
-    # COMPANY SNAPSHOT
-    # ==========================================
-
-    company_details = models.JSONField(
-        default=dict
-    )
-
-    invoice_config_snapshot = models.JSONField(
-        default=dict,
-        blank=True
-    )
-
-    # ==========================================
-    # BUYER DETAILS (BILL TO)
-    # ==========================================
-
-    buyer_details = models.JSONField(
-        default=dict
-    )
-
-    # ==========================================
-    # CONSIGNEE DETAILS (SHIP TO)
-    # ==========================================
+    # Customer Information
+    buyer_details = models.JSONField(default=dict)
 
     consignee_details = models.JSONField(
         default=dict,
         blank=True
     )
 
-    # ==========================================
-    # DELIVERY AND REFERENCE DETAILS
-    # ==========================================
-
+    # Additional Invoice Information
     invoice_details = models.JSONField(
         default=dict,
         blank=True
     )
 
-    # ==========================================
-    # PRODUCT / SERVICE ITEMS
-    # ==========================================
+    # Products / Services
+    items = models.JSONField(default=list)
 
-    items = models.JSONField(
-        default=list
-    )
-
-    # ==========================================
-    # COMPANY-SPECIFIC CUSTOM FIELDS
-    # ==========================================
-
+    # Dynamic Company-Specific Fields
     custom_fields = models.JSONField(
         default=dict,
         blank=True
     )
 
-    # ==========================================
-    # TAX DETAILS
-    # ==========================================
-
-    place_of_supply = models.CharField(
-        max_length=100,
-        blank=True
+    # Tax Information
+    tax_type = models.CharField(
+        max_length=10,
+        choices=TaxType.choices
     )
 
-    place_of_supply_code = models.CharField(
-        max_length=2,
-        blank=True
-    )
+    # Amount Calculation
+    subtotal = money_field()
 
-    # ==========================================
-    # BILLING CALCULATIONS
-    # ==========================================
+    discount = money_field()
 
-    subtotal = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    taxable_amount = money_field()
 
-    discount = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    cgst = money_field()
 
-    taxable_amount = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    sgst = money_field()
 
-    cgst = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    igst = money_field()
 
-    sgst = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
-
-    igst = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
-
-    cess = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
-
-    total_tax = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
-
-    other_charges = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    total_tax = money_field()
 
     round_off = models.DecimalField(
-        max_digits=10,
+        max_digits=16,
         decimal_places=2,
         default=Decimal("0.00")
     )
 
-    total_amount = models.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(0)]
-    )
+    total_amount = money_field()
 
-    # ==========================================
-    # TAX SUMMARY
-    # ==========================================
-
+    # Tax Summary
     tax_summary = models.JSONField(
         default=list,
         blank=True
     )
 
-    # ==========================================
-    # AMOUNT IN WORDS
-    # ==========================================
+    amount_in_words = models.TextField(blank=True)
 
-    amount_in_words = models.TextField(
-        blank=True
-    )
+    tax_amount_in_words = models.TextField(blank=True)
 
-    tax_amount_in_words = models.TextField(
-        blank=True
-    )
+    declaration = models.TextField(blank=True)
 
-    # ==========================================
-    # ADDITIONAL DETAILS
-    # ==========================================
-
-    declaration = models.TextField(
-        blank=True
-    )
-
-    terms_conditions = models.TextField(
-        blank=True
-    )
-
-    notes = models.TextField(
-        blank=True
-    )
-
-    # ==========================================
-    # CREATED BY
-    # ==========================================
-
+    # User Information
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_invoices"
     )
 
-    # ==========================================
-    # TIMESTAMPS
-    # ==========================================
+    created_at = models.DateTimeField(auto_now_add=True)
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
-
-    updated_at = models.DateTimeField(
-        auto_now=True
-    )
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
 
         db_table = "invoices"
 
-        ordering = ["-created_at"]
+        ordering = [
+            "-invoice_date",
+            "-created_at",
+            "-id"
+        ]
 
         constraints = [
+
             models.UniqueConstraint(
-                fields=[
-                    "company",
-                    "financial_year",
-                    "invoice_number"
-                ],
-                name="unique_company_year_invoice"
+                Lower("invoice_number"),
+                models.F("company"),
+                name="unique_company_invoice_number"
+            ),
+
+            models.CheckConstraint(
+                condition=models.Q(total_amount__gte=0),
+                name="invoice_total_non_negative"
             )
         ]
 
         indexes = [
             models.Index(
-                fields=["company", "invoice_date"]
-            ),
-            models.Index(
-                fields=["company", "created_at"]
-            ),
-            models.Index(
-                fields=["invoice_number"]
+                fields=["company", "invoice_date"],
+                name="invoice_company_date_idx"
             )
         ]
 

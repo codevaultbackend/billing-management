@@ -1,18 +1,30 @@
-import uuid
-
 from django.db import models
+
 from django.contrib.auth.models import (
-    AbstractUser,
-    BaseUserManager
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
 )
 
 
+# ==========================================
+# CUSTOM USER MANAGER
+# ==========================================
+
 class UserManager(BaseUserManager):
 
-    def create_user(self, email, password=None, **extra_fields):
+    def create_user(
+        self,
+        email,
+        password=None,
+        **extra_fields
+    ):
 
         if not email:
-            raise ValueError("Email is required")
+            raise ValueError("Email is required.")
+
+        if not password:
+            raise ValueError("Password is required.")
 
         email = self.normalize_email(email).lower()
 
@@ -22,28 +34,33 @@ class UserManager(BaseUserManager):
         )
 
         user.set_password(password)
+
         user.save(using=self._db)
 
         return user
 
     def create_superuser(
-        self, email, password=None, **extra_fields
+        self,
+        email,
+        password=None,
+        **extra_fields
     ):
 
         extra_fields.setdefault("is_staff", True)
+
         extra_fields.setdefault("is_superuser", True)
+
         extra_fields.setdefault("is_active", True)
 
         if extra_fields.get("is_staff") is not True:
-            raise ValueError("Superuser must have is_staff=True")
+            raise ValueError(
+                "Superuser must have is_staff=True."
+            )
 
         if extra_fields.get("is_superuser") is not True:
             raise ValueError(
-                "Superuser must have is_superuser=True"
+                "Superuser must have is_superuser=True."
             )
-
-        if not password:
-            raise ValueError("Password is required")
 
         return self.create_user(
             email,
@@ -52,50 +69,59 @@ class UserManager(BaseUserManager):
         )
 
 
-class User(AbstractUser):
+# ==========================================
+# CUSTOM USER MODEL
+# ==========================================
 
-    id = models.UUIDField(
-        primary_key=True,
-        default=uuid.uuid4,
-        editable=False
+class User(AbstractBaseUser, PermissionsMixin):
+
+    email = models.EmailField(
+        unique=True,
+        db_index=True
     )
-
-    username = None
-
-    first_name = None
-
-    last_name = None
 
     name = models.CharField(
         max_length=150
     )
 
-    email = models.EmailField(
-        unique=True
+    is_active = models.BooleanField(
+        default=True
     )
+
+    is_staff = models.BooleanField(
+        default=False
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True
+    )
+
+    objects = UserManager()
 
     USERNAME_FIELD = "email"
 
     REQUIRED_FIELDS = ["name"]
 
-    objects = UserManager()
-
     class Meta:
-        db_table = "users"
-        ordering = ["-date_joined"]
 
-        constraints = [
-            models.UniqueConstraint(
-                models.functions.Lower("email"),
-                name="unique_lowercase_user_email"
-            )
-        ]
+        db_table = "users"
+
+        ordering = ["-created_at"]
+
+        verbose_name = "User"
+
+        verbose_name_plural = "Users"
+
+    def save(self, *args, **kwargs):
+
+        self.email = self.email.strip().lower()
+
+        super().save(*args, **kwargs)
 
     def __str__(self):
+
         return self.email
-
-    def get_full_name(self):
-        return self.name
-
-    def get_short_name(self):
-        return self.name
