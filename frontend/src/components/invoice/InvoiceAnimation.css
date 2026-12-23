@@ -1,0 +1,588 @@
+/* ==========================================
+   BACKGROUND OVERLAY
+========================================== */
+
+.invoice-animation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.82);
+
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  animation: overlayFade 0.35s ease forwards;
+
+  overflow: auto;
+}
+
+@keyframes overlayFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ==========================================
+   ANIMATION CONTAINER
+========================================== */
+
+.invoice-animation-container {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: 100%;
+  max-width: 480px;
+
+  flex-shrink: 0;
+
+  animation: machineAppear 0.6s
+    cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes machineAppear {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.85);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================
+   PRINTER WRAPPER
+========================================== */
+
+.printer-wrapper {
+  position: relative;
+
+  width: 420px;
+  height: 545px;
+
+  display: flex;
+  justify-content: center;
+}
+
+/* ==========================================
+   PRINTER MACHINE
+========================================== */
+
+.printer-machine {
+  position: absolute;
+
+  top: 0;
+  left: 0;
+
+  width: 420px;
+  height: 115px;
+
+  border-radius: 24px;
+
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #f8fafc 35%,
+    #e2e8f0 75%,
+    #cbd5e1 100%
+  );
+
+  border: 1px solid #ffffff;
+
+  box-shadow:
+    0 9px 0 #94a3b8,
+    0 20px 40px rgba(0, 0, 0, 0.35),
+    inset 0 2px 3px rgba(255, 255, 255, 0.9);
+
+  z-index: 5;
+}
+
+/* ==========================================
+   MACHINE HIGHLIGHT
+========================================== */
+
+.printer-highlight {
+  position: absolute;
+
+  top: 7px;
+  left: 20px;
+  right: 20px;
+
+  height: 3px;
+
+  border-radius: 20px;
+
+  background: rgba(255, 255, 255, 0.95);
+}
+
+/* ==========================================
+   PRINTER BRAND
+========================================== */
+
+.printer-brand {
+  position: absolute;
+
+  top: 28px;
+  left: 24px;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  color: #2563eb;
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ==========================================
+   INDICATOR LIGHTS
+========================================== */
+
+.printer-lights {
+  position: absolute;
+
+  top: 35px;
+  right: 25px;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.printer-light {
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+}
+
+.printer-light.green {
+  background: #22c55e;
+
+  box-shadow:
+    0 0 6px #22c55e,
+    0 0 12px #22c55e;
+
+  animation: printerBlink 0.7s infinite;
+}
+
+.printer-light.blue {
+  background: #2563eb;
+
+  box-shadow:
+    0 0 6px #2563eb,
+    0 0 12px #2563eb;
+
+  animation: printerBlink 0.7s infinite 0.35s;
+}
+
+@keyframes printerBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ==========================================
+   PAPER OUTPUT SLOT
+========================================== */
+
+.printer-slot {
+  position: absolute;
+
+  bottom: 14px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  width: 360px;
+  height: 19px;
+
+  background: linear-gradient(
+    180deg,
+    #020617,
+    #1e293b
+  );
+
+  border-radius: 12px;
+
+  box-shadow:
+    inset 0 4px 7px rgba(0, 0, 0, 0.9),
+    0 2px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ==========================================
+   PAPER MASK
+========================================== */
+
+.printer-paper-mask {
+  position: absolute;
+
+  top: 87px;
+
+  width: 330px;
+  height: 458px;
+
+  overflow: hidden;
+
+  z-index: 6;
+}
+
+/* ==========================================
+   ACTUAL INVOICE PAPER
+========================================== */
+
+.printer-paper {
+  position: absolute;
+
+  top: 0;
+  left: 5px;
+
+  width: 320px;
+  height: 453px;
+
+  background: #ffffff;
+
+  border-radius: 0 0 4px 4px;
+
+  box-shadow:
+    0 12px 25px rgba(0, 0, 0, 0.25);
+
+  transform: translateY(-100%);
+
+  animation-name: printInvoicePaper;
+  animation-duration: 8s;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+
+  transform-origin: top center;
+}
+
+.printer-invoice-image {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+  object-position: top;
+
+  background: #ffffff;
+}
+
+/* ==========================================
+   8 SECOND PRINTING ANIMATION
+========================================== */
+
+@keyframes printInvoicePaper {
+  0%,
+  5% {
+    transform: translateY(-100%);
+  }
+
+  12% {
+    transform: translateY(-82%);
+  }
+
+  17% {
+    transform: translateY(-82%);
+  }
+
+  27% {
+    transform: translateY(-62%);
+  }
+
+  32% {
+    transform: translateY(-62%);
+  }
+
+  42% {
+    transform: translateY(-42%);
+  }
+
+  47% {
+    transform: translateY(-42%);
+  }
+
+  57% {
+    transform: translateY(-20%);
+  }
+
+  62% {
+    transform: translateY(-20%);
+  }
+
+  75% {
+    transform: translateY(0);
+  }
+
+  80% {
+    transform: translateY(3px);
+  }
+
+  85%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================
+   STATUS SECTION
+========================================== */
+
+.printer-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  text-align: center;
+
+  margin-top: 16px;
+  margin-bottom: 18px;
+}
+
+.printer-status h2 {
+  font-size: 22px;
+  font-weight: 600;
+
+  color: #ffffff;
+
+  margin: 10px 0 5px;
+}
+
+.printer-status p {
+  font-size: 13px;
+
+  color: #94a3b8;
+
+  margin: 0;
+}
+
+/* ==========================================
+   LOADING SPINNER
+========================================== */
+
+.printer-loader {
+  width: 28px;
+  height: 28px;
+
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #ffffff;
+
+  border-radius: 50%;
+
+  animation: printerSpin 0.8s linear infinite;
+}
+
+@keyframes printerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   SUCCESS ICON
+========================================== */
+
+.printer-success {
+  width: 34px;
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #22c55e;
+  color: #ffffff;
+
+  border-radius: 50%;
+
+  animation: successPop 0.35s ease forwards;
+}
+
+@keyframes successPop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ==========================================
+   PROGRESS SECTION
+========================================== */
+
+.printer-progress-section {
+  width: 100%;
+  max-width: 340px;
+}
+
+.printer-progress-track {
+  width: 100%;
+  height: 6px;
+
+  background: rgba(255, 255, 255, 0.15);
+
+  border-radius: 20px;
+
+  overflow: hidden;
+}
+
+.printer-progress-fill {
+  height: 100%;
+
+  border-radius: 20px;
+
+  background: linear-gradient(
+    90deg,
+    #2563eb,
+    #60a5fa
+  );
+
+  transition: width 0.1s linear;
+}
+
+.printer-progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 10px;
+
+  margin-top: 10px;
+
+  font-size: 12px;
+
+  color: #94a3b8;
+}
+
+.printer-percentage {
+  font-size: 13px;
+  font-weight: 600;
+
+  color: #ffffff;
+
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================
+   RESPONSIVE HEIGHT
+========================================== */
+
+@media (max-height: 800px) {
+  .printer-wrapper {
+    height: 445px;
+  }
+
+  .printer-paper-mask {
+    width: 260px;
+    height: 358px;
+  }
+
+  .printer-paper {
+    width: 250px;
+    height: 354px;
+  }
+
+  .printer-status {
+    margin-top: 8px;
+    margin-bottom: 12px;
+  }
+}
+
+/* ==========================================
+   MOBILE RESPONSIVE
+========================================== */
+
+@media (max-width: 480px) {
+  .invoice-animation-overlay {
+    padding: 12px;
+  }
+
+  .printer-wrapper,
+  .printer-machine {
+    width: min(320px, 100%);
+  }
+
+  .printer-slot {
+    width: 85%;
+  }
+
+  .printer-wrapper {
+    height: 445px;
+  }
+
+  .printer-paper-mask {
+    width: 250px;
+    max-width: 80%;
+    height: 358px;
+  }
+
+  .printer-paper {
+    left: 0;
+    width: 100%;
+    height: 354px;
+  }
+
+  .printer-brand {
+    left: 16px;
+    font-size: 12px;
+  }
+
+  .printer-lights {
+    right: 16px;
+  }
+
+  .printer-status h2 {
+    font-size: 19px;
+  }
+}
+
+@media (max-height: 650px) {
+  .invoice-animation-overlay {
+    align-items: flex-start;
+  }
+}
+
+/* ==========================================
+   REDUCED MOTION
+========================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .printer-paper,
+  .printer-light,
+  .printer-loader,
+  .invoice-animation-container,
+  .printer-success {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .printer-progress-fill {
+    transition: none;
+  }
+}
