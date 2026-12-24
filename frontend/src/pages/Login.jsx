@@ -18,6 +18,10 @@ import { useTheme } from "../context/ThemeContext";
 
 import { useAuth } from "../context/AuthContext";
 
+/* ATHRATECH LOGO */
+
+import AthratechLogo from "../assets/Athratech Logo png.png";
+
 
 export default function Login() {
 
@@ -103,11 +107,14 @@ export default function Login() {
 
         <div className="flex items-center gap-3">
 
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
+          {/* ATHRATECH LOGO */}
 
-            <ReceiptText
-              size={22}
-              className="text-white"
+          <div className="w-11 h-11 shrink-0 rounded-lg bg-white flex items-center justify-center overflow-hidden">
+
+            <img
+              src={AthratechLogo}
+              alt="Athratech Logo"
+              className="w-full h-full object-contain"
             />
 
           </div>
@@ -128,9 +135,13 @@ export default function Login() {
         >
 
           {isDark ? (
+
             <Sun size={19} />
+
           ) : (
+
             <Moon size={19} />
+
           )}
 
         </button>
@@ -271,9 +282,13 @@ export default function Login() {
                 >
 
                   {showPassword ? (
+
                     <EyeOff size={18} />
+
                   ) : (
+
                     <Eye size={18} />
+
                   )}
 
                 </button>

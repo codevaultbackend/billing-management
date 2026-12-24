@@ -617,6 +617,46 @@ function InvoiceForm({
 
         <CompanyHeader company={company} />
 
+        {/* BUYER AND CONSIGNEE */}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+          <PartyForm
+            title="Buyer (Bill To)"
+            data={buyer}
+            onChange={setBuyer}
+            required
+          />
+
+          <div className="space-y-3">
+
+            <label className="flex items-center gap-2 text-sm">
+
+              <input
+                type="checkbox"
+                checked={sameAsBuyer}
+                onChange={(event) =>
+                  setSameAsBuyer(event.target.checked)
+                }
+                className="accent-blue-600 w-4 h-4"
+              />
+
+              Consignee same as buyer
+
+            </label>
+
+            <PartyForm
+              title="Consignee (Ship To)"
+              data={sameAsBuyer ? buyer : consignee}
+              onChange={setConsignee}
+              disabled={sameAsBuyer}
+              required={!sameAsBuyer}
+            />
+
+          </div>
+
+        </div>
+
         {/* INVOICE DETAILS */}
 
         <section className={sectionClass}>
@@ -686,46 +726,6 @@ function InvoiceForm({
           </div>
 
         </section>
-
-        {/* BUYER AND CONSIGNEE */}
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
-          <PartyForm
-            title="Buyer (Bill To)"
-            data={buyer}
-            onChange={setBuyer}
-            required
-          />
-
-          <div className="space-y-3">
-
-            <label className="flex items-center gap-2 text-sm">
-
-              <input
-                type="checkbox"
-                checked={sameAsBuyer}
-                onChange={(event) =>
-                  setSameAsBuyer(event.target.checked)
-                }
-                className="accent-blue-600 w-4 h-4"
-              />
-
-              Consignee same as buyer
-
-            </label>
-
-            <PartyForm
-              title="Consignee (Ship To)"
-              data={sameAsBuyer ? buyer : consignee}
-              onChange={setConsignee}
-              disabled={sameAsBuyer}
-              required={!sameAsBuyer}
-            />
-
-          </div>
-
-        </div>
 
         {/* GST CONFIGURATION */}
 

@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import {
-  ReceiptText,
   Moon,
   Sun,
   CircleUserRound,
@@ -14,19 +13,30 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 
+/* ATHRATECH LOGO */
+
+import AthratechLogo from "../../assets/Athratech Logo png.png";
+
+
 export default function Navbar() {
 
   const { isDark, toggleTheme } = useTheme();
+
   const { user, logout } = useAuth();
 
   const navigate = useNavigate();
 
-  const [showProfile, setShowProfile] = useState(false);
+  const [showProfile, setShowProfile] =
+    useState(false);
 
   const handleLogout = () => {
+
     logout();
+
     navigate("/login", { replace: true });
+
   };
+
 
   return (
 
@@ -36,11 +46,14 @@ export default function Navbar() {
 
       <div className="flex items-center gap-3">
 
-        <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center">
+        {/* ATHRATECH LOGO */}
 
-          <ReceiptText
-            size={21}
-            className="text-white"
+        <div className="w-11 h-11 shrink-0 rounded-lg bg-white flex items-center justify-center overflow-hidden">
+
+          <img
+            src={AthratechLogo}
+            alt="Athratech Logo"
+            className="w-full h-full object-contain"
           />
 
         </div>
@@ -52,6 +65,7 @@ export default function Navbar() {
         </h1>
 
       </div>
+
 
       {/* RIGHT SIDE */}
 
@@ -67,12 +81,17 @@ export default function Navbar() {
         >
 
           {isDark ? (
+
             <Sun size={18} />
+
           ) : (
+
             <Moon size={18} />
+
           )}
 
         </button>
+
 
         {/* PROFILE */}
 
@@ -95,6 +114,7 @@ export default function Navbar() {
 
           </button>
 
+
           {/* PROFILE DROPDOWN */}
 
           {showProfile && (
@@ -104,11 +124,15 @@ export default function Navbar() {
               <div className="p-4 border-b border-slate-200 dark:border-slate-700">
 
                 <p className="font-semibold text-sm">
+
                   {user?.name || "User"}
+
                 </p>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 break-all">
+
                   {user?.email}
+
                 </p>
 
               </div>
@@ -135,4 +159,5 @@ export default function Navbar() {
     </header>
 
   );
+
 }
