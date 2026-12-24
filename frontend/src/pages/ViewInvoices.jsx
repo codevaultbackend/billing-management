@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   ArrowLeft,
@@ -7,19 +7,23 @@ import {
   FilePlus2,
   Files,
   Wallet,
+  Loader2,
 } from "lucide-react";
 
 import {
   useNavigate,
   useParams,
-  Navigate,
 } from "react-router-dom";
 
-import companies from "../data/companies";
+import companyApi from "../api/companyApi";
+import invoiceApi from "../api/invoiceApi";
 
 import {
-  getCompanyInvoices,
-} from "../data/invoices";
+  readCompany,
+  normalizeInvoice,
+  fetchAllPages,
+  getApiError,
+} from "../utils/apiData";
 
 import {
   formatCurrency,
@@ -27,41 +31,123 @@ import {
 
 import CompanyHeader from "../components/invoice/CompanyHeader";
 
-export default function ViewInvoices() {
 
-  const { companyId } = useParams();
+function CompanyInvoices({ companyId }) {
 
   const navigate = useNavigate();
 
+  const [company, setCompany] = useState(null);
+
+  const [invoices, setInvoices] = useState([]);
+
   const [search, setSearch] = useState("");
+
   const [fromDate, setFromDate] = useState("");
+
   const [toDate, setToDate] = useState("");
 
-  const company = companies.find(
-    (item) =>
-      String(item.id) === companyId &&
-      item.is_active
-  );
+  const [loading, setLoading] = useState(true);
 
-  if (!company) {
-    return <Navigate to="/view-invoices" replace />;
-  }
+  const [error, setError] = useState("");
 
-  const invoices = getCompanyInvoices(companyId);
+  const [retry, setRetry] = useState(0);
+
+
+  // ==========================================
+  // FETCH COMPANY AND INVOICES
+  // ==========================================
+
+  useEffect(() => {
+
+    let active = true;
+
+    const fetchData = async () => {
+
+      setLoading(true);
+      setError("");
+
+      try {
+
+        const [companyResponse, invoiceRows] =
+          await Promise.all([
+
+            companyApi.getCompanyById(companyId),
+
+            fetchAllPages(
+              (params) =>
+                invoiceApi.getInvoicesByCompany(
+                  companyId,
+                  params
+                ),
+              "invoices"
+            ),
+
+          ]);
+
+        if (active) {
+
+          setCompany(readCompany(companyResponse));
+
+          setInvoices(
+            invoiceRows.map(normalizeInvoice)
+          );
+
+        }
+
+      } catch (err) {
+
+        if (active) {
+
+          setError(
+            getApiError(err, "Unable to load company invoices.")
+          );
+
+        }
+
+      } finally {
+
+        if (active) {
+          setLoading(false);
+        }
+
+      }
+
+    };
+
+    fetchData();
+
+    return () => {
+      active = false;
+    };
+
+  }, [companyId, retry]);
+
+
+  // ==========================================
+  // FILTER INVOICES
+  // ==========================================
 
   const filteredInvoices = invoices.filter(
     (invoice) => {
 
       const text = [
+
         invoice.invoiceNumber,
+
         invoice.buyerDetails?.name,
+
         invoice.buyerDetails?.gstin,
+
       ].join(" ").toLowerCase();
 
       return (
+
         text.includes(search.trim().toLowerCase()) &&
+
         (!fromDate || invoice.invoiceDate >= fromDate) &&
+
         (!toDate || invoice.invoiceDate <= toDate)
+
       );
 
     }
@@ -76,15 +162,87 @@ export default function ViewInvoices() {
   const inputClass =
     "h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm outline-none focus:border-blue-500";
 
+
+  // ==========================================
+  // LOADING
+  // ==========================================
+
+  if (loading) {
+
+    return (
+
+      <div className="min-h-[400px] flex flex-col items-center justify-center">
+
+        <Loader2
+          size={36}
+          className="animate-spin text-blue-600 mb-4"
+        />
+
+        <p className="text-sm text-slate-500">
+          Loading company invoices...
+        </p>
+
+      </div>
+
+    );
+
+  }
+
+
+  // ==========================================
+  // ERROR
+  // ==========================================
+
+  if (error || !company) {
+
+    return (
+
+      <div className="p-8 text-center">
+
+        <p role="alert" className="text-sm text-red-500">
+
+          {error || "Company not found."}
+
+        </p>
+
+        <div className="mt-5 flex justify-center gap-3">
+
+          <button
+            onClick={() => navigate("/view-invoices")}
+            className="px-4 py-2 border rounded-lg text-sm"
+          >
+            Back to Companies
+          </button>
+
+          <button
+            onClick={() => setRetry((value) => value + 1)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm"
+          >
+            Retry
+          </button>
+
+        </div>
+
+      </div>
+
+    );
+
+  }
+
+
   return (
+
     <div className="max-w-[1400px] mx-auto space-y-6">
 
       <button
         onClick={() => navigate("/view-invoices")}
         className="flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600"
       >
+
         <ArrowLeft size={18} />
+
         Back to Companies
+
       </button>
 
       {/* PAGE HEADER */}
@@ -104,13 +262,17 @@ export default function ViewInvoices() {
         </div>
 
         <button
+          disabled={company.is_active === false}
           onClick={() =>
             navigate(`/create-invoice/${companyId}`)
           }
-          className="flex items-center gap-2 px-4 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
+          className="flex items-center gap-2 px-4 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium disabled:opacity-50"
         >
+
           <FilePlus2 size={18} />
+
           Create Invoice
+
         </button>
 
       </div>
@@ -124,8 +286,11 @@ export default function ViewInvoices() {
         <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
 
           <div className="flex items-center justify-between text-slate-500 text-sm mb-4">
+
             Total Invoices
+
             <Files size={19} />
+
           </div>
 
           <h2 className="text-2xl font-bold">
@@ -137,8 +302,11 @@ export default function ViewInvoices() {
         <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
 
           <div className="flex items-center justify-between text-slate-500 text-sm mb-4">
+
             Total Billing
+
             <Wallet size={19} />
+
           </div>
 
           <h2 className="text-2xl font-bold">
@@ -164,7 +332,9 @@ export default function ViewInvoices() {
             type="search"
             placeholder="Search invoice or buyer..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) =>
+              setSearch(event.target.value)
+            }
             className={`${inputClass} w-full pl-10`}
           />
 
@@ -177,7 +347,9 @@ export default function ViewInvoices() {
           <input
             type="date"
             value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
+            onChange={(event) =>
+              setFromDate(event.target.value)
+            }
             className={inputClass}
           />
 
@@ -189,8 +361,11 @@ export default function ViewInvoices() {
 
           <input
             type="date"
+            min={fromDate || undefined}
             value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
+            onChange={(event) =>
+              setToDate(event.target.value)
+            }
             className={inputClass}
           />
 
@@ -198,9 +373,11 @@ export default function ViewInvoices() {
 
         <button
           onClick={() => {
+
             setSearch("");
             setFromDate("");
             setToDate("");
+
           }}
           className="h-11 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm"
         >
@@ -250,19 +427,27 @@ export default function ViewInvoices() {
               >
 
                 <td className="p-4 font-medium">
+
                   {invoice.invoiceNumber}
+
                 </td>
 
                 <td className="p-4">
+
                   {invoice.invoiceDate}
+
                 </td>
 
                 <td className="p-4">
+
                   {invoice.buyerDetails?.name}
+
                 </td>
 
                 <td className="p-4 font-semibold">
+
                   {formatCurrency(invoice.totalAmount)}
+
                 </td>
 
                 <td className="p-4">
@@ -273,8 +458,11 @@ export default function ViewInvoices() {
                     }
                     className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-medium"
                   >
+
                     <Eye size={17} />
+
                     View
+
                   </button>
 
                 </td>
@@ -311,5 +499,23 @@ export default function ViewInvoices() {
       </div>
 
     </div>
+
   );
+
+}
+
+
+export default function ViewInvoices() {
+
+  const { companyId } = useParams();
+
+  return (
+
+    <CompanyInvoices
+      key={companyId}
+      companyId={companyId}
+    />
+
+  );
+
 }

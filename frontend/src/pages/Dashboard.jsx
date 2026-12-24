@@ -1,89 +1,238 @@
 import {
+  useEffect,
+  useState,
+} from "react";
+
+import {
   Building2,
   Files,
   Wallet,
   CalendarDays,
   FilePlus2,
   Copy,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 
-import companies from "../data/companies";
-
-import { getInvoices } from "../data/invoices";
+import dashboardApi from "../api/dashboardApi";
 
 import {
   formatCurrency,
 } from "../utils/calculations";
 
+
 export default function Dashboard() {
 
   const navigate = useNavigate();
 
-  const invoices = getInvoices();
 
-  const activeCompanies = companies.filter(
-    (company) => company.is_active
-  );
+  // ==========================================
+  // STATE MANAGEMENT
+  // ==========================================
 
-  const totalBilling = invoices.reduce(
-    (total, invoice) =>
-      total + Number(invoice.totalAmount || 0),
-    0
-  );
+  const [dashboard, setDashboard] = useState(null);
 
-  const now = new Date();
+  const [loading, setLoading] = useState(true);
 
-  const currentMonth =
-    `${now.getFullYear()}-${String(
-      now.getMonth() + 1
-    ).padStart(2, "0")}`;
+  const [error, setError] = useState("");
 
-  const monthlyInvoices = invoices.filter(
-    (invoice) =>
-      invoice.invoiceDate?.startsWith(currentMonth)
-  );
+  const [retryCount, setRetryCount] = useState(0);
+
+
+  // ==========================================
+  // FETCH DASHBOARD DATA
+  // ==========================================
+
+  useEffect(() => {
+
+    let active = true;
+
+    const fetchDashboard = async () => {
+
+      setLoading(true);
+
+      setError("");
+
+      try {
+
+        const response =
+          await dashboardApi.getDashboard();
+
+        if (
+          !response.success ||
+          !Array.isArray(response.recent_invoices)
+        ) {
+
+          throw new Error(
+            "Invalid dashboard response"
+          );
+
+        }
+
+        if (active) {
+
+          setDashboard(response);
+
+        }
+
+      } catch (error) {
+
+        if (active) {
+
+          setDashboard(null);
+
+          setError(
+
+            error.code === "ECONNABORTED"
+
+              ? "Server is taking longer than expected."
+
+              : "Unable to load dashboard data."
+
+          );
+
+        }
+
+      } finally {
+
+        if (active) {
+
+          setLoading(false);
+
+        }
+
+      }
+
+    };
+
+    fetchDashboard();
+
+    return () => {
+
+      active = false;
+
+    };
+
+  }, [retryCount]);
+
+
+  // ==========================================
+  // DASHBOARD STATISTICS
+  // ==========================================
 
   const stats = [
+
     {
       title: "Total Companies",
-      value: String(activeCompanies.length).padStart(2, "0"),
+
+      value: dashboard
+        ? String(
+            dashboard.total_companies ?? 0
+          ).padStart(2, "0")
+        : "—",
+
       icon: Building2,
     },
+
     {
       title: "Total Invoices",
-      value: invoices.length,
+
+      value: dashboard
+        ? dashboard.total_invoices ?? 0
+        : "—",
+
       icon: Files,
     },
+
     {
       title: "Total Billing",
-      value: formatCurrency(totalBilling),
+
+      value: dashboard
+        ? formatCurrency(
+            Number(dashboard.total_billing ?? 0)
+          )
+        : "—",
+
       icon: Wallet,
     },
+
     {
       title: "This Month",
-      value: `${monthlyInvoices.length} Invoices`,
+
+      value: dashboard
+        ? `${dashboard.this_month ?? 0} Invoices`
+        : "—",
+
       icon: CalendarDays,
     },
+
   ];
 
-  const recentInvoices = invoices.slice(0, 5);
+
+  // ==========================================
+  // RECENT INVOICES
+  // ==========================================
+
+  const recentInvoices =
+    dashboard?.recent_invoices || [];
+
 
   return (
+
     <div className="w-full max-w-[1200px] mx-auto">
 
       <div className="mb-7">
 
         <h1 className="text-2xl md:text-[28px] font-bold">
+
           Dashboard
+
         </h1>
 
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+
           Manage all your company invoices.
+
         </p>
 
       </div>
+
+
+      {/* ERROR MESSAGE */}
+
+      {error && (
+
+        <div
+          role="alert"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900"
+        >
+
+          <p className="text-sm text-red-600 dark:text-red-400">
+
+            {error}
+
+          </p>
+
+          <button
+            type="button"
+            onClick={() =>
+              setRetryCount((previous) => previous + 1)
+            }
+            className="flex items-center gap-2 text-sm font-medium text-red-600 dark:text-red-400"
+          >
+
+            <RefreshCw size={16} />
+
+            Retry
+
+          </button>
+
+        </div>
+
+      )}
+
 
       {/* SUMMARY CARDS */}
 
@@ -94,6 +243,7 @@ export default function Dashboard() {
           const Icon = stat.icon;
 
           return (
+
             <div
               key={stat.title}
               className="min-h-[120px] p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
@@ -102,7 +252,9 @@ export default function Dashboard() {
               <div className="flex items-center justify-between gap-3 mb-5">
 
                 <p className="text-sm text-slate-500 dark:text-slate-400">
+
                   {stat.title}
+
                 </p>
 
                 <Icon
@@ -112,16 +264,28 @@ export default function Dashboard() {
 
               </div>
 
-              <h2 className="text-2xl font-semibold">
-                {stat.value}
-              </h2>
+              {loading ? (
+
+                <div className="h-7 w-24 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
+
+              ) : (
+
+                <h2 className="text-2xl font-semibold">
+
+                  {stat.value}
+
+                </h2>
+
+              )}
 
             </div>
+
           );
 
         })}
 
       </div>
+
 
       {/* MAIN ACTIONS */}
 
@@ -132,14 +296,21 @@ export default function Dashboard() {
           className="min-h-[170px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex flex-col items-center justify-center p-6 transition-colors"
         >
 
-          <FilePlus2 size={34} className="mb-4" />
+          <FilePlus2
+            size={34}
+            className="mb-4"
+          />
 
           <h3 className="text-lg font-semibold">
+
             Create Invoice
+
           </h3>
 
           <p className="text-sm text-blue-100 mt-2">
+
             Generate a new invoice
+
           </p>
 
         </button>
@@ -155,23 +326,30 @@ export default function Dashboard() {
           />
 
           <h3 className="text-lg font-semibold">
+
             View Invoices
+
           </h3>
 
           <p className="text-sm text-slate-500 mt-2">
+
             Access saved invoices
+
           </p>
 
         </button>
 
       </div>
 
+
       {/* RECENT INVOICES */}
 
       <section className="mt-8">
 
         <h2 className="text-lg font-semibold mb-4">
+
           Recent Invoices
+
         </h2>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-x-auto">
@@ -183,81 +361,145 @@ export default function Dashboard() {
               <tr>
 
                 {["Company", "Invoice", "Amount"].map(
+
                   (heading) => (
 
                     <th
                       key={heading}
                       className="px-5 py-4 text-xs font-medium text-slate-500"
                     >
+
                       {heading}
+
                     </th>
 
                   )
+
                 )}
 
               </tr>
 
             </thead>
 
+
             <tbody>
 
-              {recentInvoices.map((invoice) => (
+              {!loading &&
 
-                <tr
-                  key={invoice.id}
-                  className="border-t border-slate-200 dark:border-slate-700 text-sm"
-                >
+                recentInvoices.map((invoice) => (
 
-                  <td className="px-5 py-4 font-medium">
-                    {invoice.companyDetails?.name}
-                  </td>
+                  <tr
+                    key={invoice.id}
+                    className="border-t border-slate-200 dark:border-slate-700 text-sm"
+                  >
 
-                  <td className="px-5 py-4">
+                    <td className="px-5 py-4 font-medium">
 
-                    <button
-                      onClick={() =>
-                        navigate(`/invoice/${invoice.id}`)
-                      }
-                      className="text-blue-600 dark:text-blue-400 hover:underline"
-                    >
-                      {invoice.invoiceNumber}
-                    </button>
+                      {invoice.company_details?.name ||
+                        "Company"}
 
-                  </td>
+                    </td>
 
-                  <td className="px-5 py-4 font-semibold">
-                    {formatCurrency(invoice.totalAmount)}
-                  </td>
+                    <td className="px-5 py-4">
 
-                </tr>
+                      <button
+                        onClick={() =>
+                          navigate(`/invoice/${invoice.id}`)
+                        }
+                        className="text-blue-600 dark:text-blue-400 hover:underline"
+                      >
 
-              ))}
+                        {invoice.invoice_number}
+
+                      </button>
+
+                    </td>
+
+                    <td className="px-5 py-4 font-semibold">
+
+                      {formatCurrency(
+                        Number(invoice.total_amount || 0)
+                      )}
+
+                    </td>
+
+                  </tr>
+
+                ))}
 
             </tbody>
 
           </table>
 
-          {recentInvoices.length === 0 && (
+
+          {/* LOADING STATE */}
+
+          {loading && (
 
             <div className="py-12 text-center">
 
-              <Files
+              <Loader2
                 size={32}
-                className="mx-auto text-slate-400 mb-3"
+                className="mx-auto text-blue-600 animate-spin mb-3"
               />
 
               <p className="text-sm text-slate-500">
-                No invoices created yet.
+
+                Loading invoices...
+
               </p>
 
             </div>
 
           )}
 
+
+          {/* ERROR STATE */}
+
+          {!loading && error && (
+
+            <div className="py-12 text-center">
+
+              <p className="text-sm text-slate-500">
+
+                Unable to fetch recent invoices.
+
+              </p>
+
+            </div>
+
+          )}
+
+
+          {/* EMPTY STATE */}
+
+          {!loading &&
+            !error &&
+            recentInvoices.length === 0 && (
+
+              <div className="py-12 text-center">
+
+                <Files
+                  size={32}
+                  className="mx-auto text-slate-400 mb-3"
+                />
+
+                <p className="text-sm text-slate-500">
+
+                  No invoices created yet.
+
+                </p>
+
+              </div>
+
+            )}
+
         </div>
 
       </section>
 
     </div>
+
   );
+
 }

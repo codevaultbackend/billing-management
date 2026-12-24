@@ -9,50 +9,89 @@ import {
   ArrowRight,
   Moon,
   Sun,
+  Loader2,
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 
 import { useTheme } from "../context/ThemeContext";
+
 import { useAuth } from "../context/AuthContext";
+
 
 export default function Login() {
 
   const { isDark, toggleTheme } = useTheme();
+
   const { login } = useAuth();
 
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
+
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+
+  const [showPassword, setShowPassword] =
+    useState(false);
+
   const [error, setError] = useState("");
+
+  const [loading, setLoading] = useState(false);
+
 
   /* ==========================================
      LOGIN FUNCTION
   ========================================== */
 
-  const handleLogin = (event) => {
+  const handleLogin = async (event) => {
 
     event.preventDefault();
 
+    if (loading) return;
+
     setError("");
 
-    const result = login(email, password);
+    setLoading(true);
 
-    if (result.success) {
+    try {
 
-      navigate("/dashboard", {
-        replace: true,
-      });
+      const result = await login(email, password);
 
-    } else {
+      if (result.success) {
 
-      setError(result.message);
+        navigate("/dashboard", {
+
+          replace: true,
+
+        });
+
+      } else {
+
+        setError(
+
+          result.message ||
+            "Invalid email or password."
+
+        );
+
+      }
+
+    } catch {
+
+      setError(
+
+        "Something went wrong. Please try again."
+
+      );
+
+    } finally {
+
+      setLoading(false);
 
     }
 
   };
+
 
   return (
 
@@ -98,6 +137,7 @@ export default function Login() {
 
       </header>
 
+
       {/* LOGIN CONTAINER */}
 
       <main className="flex-1 flex items-center justify-center px-5 py-4 md:py-6">
@@ -131,11 +171,13 @@ export default function Login() {
 
           </div>
 
+
           {/* LOGIN FORM */}
 
           <form
             onSubmit={handleLogin}
             className="space-y-5"
+            aria-busy={loading}
           >
 
             {/* EMAIL */}
@@ -168,12 +210,14 @@ export default function Login() {
                   placeholder="Enter your email"
                   autoComplete="email"
                   required
-                  className="w-full h-12 pl-11 pr-4 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
+                  disabled={loading}
+                  className="w-full h-12 pl-11 pr-4 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all disabled:opacity-70"
                 />
 
               </div>
 
             </div>
+
 
             {/* PASSWORD */}
 
@@ -197,7 +241,11 @@ export default function Login() {
 
                 <input
                   id="password"
-                  type={showPassword ? "text" : "password"}
+                  type={
+                    showPassword
+                      ? "text"
+                      : "password"
+                  }
                   value={password}
                   onChange={(event) =>
                     setPassword(event.target.value)
@@ -205,7 +253,8 @@ export default function Login() {
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   required
-                  className="w-full h-12 pl-11 pr-12 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
+                  disabled={loading}
+                  className="w-full h-12 pl-11 pr-12 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all disabled:opacity-70"
                 />
 
                 <button
@@ -233,6 +282,7 @@ export default function Login() {
 
             </div>
 
+
             {/* ERROR */}
 
             {error && (
@@ -248,20 +298,44 @@ export default function Login() {
 
             )}
 
+
             {/* LOGIN BUTTON */}
 
             <button
               type="submit"
-              className="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              disabled={loading}
+              className="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
             >
 
-              Sign In
+              {loading ? (
 
-              <ArrowRight size={18} />
+                <>
+
+                  <Loader2
+                    size={18}
+                    className="animate-spin"
+                  />
+
+                  Signing in...
+
+                </>
+
+              ) : (
+
+                <>
+
+                  Sign In
+
+                  <ArrowRight size={18} />
+
+                </>
+
+              )}
 
             </button>
 
           </form>
+
 
           {/* ACCOUNT INFORMATION */}
 
@@ -279,6 +353,7 @@ export default function Login() {
 
       </main>
 
+
       {/* FOOTER */}
 
       <footer className="py-5 px-5 text-center">
@@ -295,4 +370,5 @@ export default function Login() {
     </div>
 
   );
+
 }

@@ -1,33 +1,40 @@
+import { useEffect, useState } from "react";
+
 import {
   ArrowLeft,
   Printer,
   Download,
+  Loader2,
 } from "lucide-react";
 
 import {
   useParams,
   useNavigate,
-  Navigate,
 } from "react-router-dom";
 
+import invoiceApi from "../api/invoiceApi";
+
 import {
-  getInvoiceById,
-} from "../data/invoices";
+  readInvoice,
+  getApiError,
+} from "../utils/apiData";
 
 import {
   calculateItem,
   formatCurrency,
 } from "../utils/calculations";
 
-/* ==========================================
-   TABLE CELL STYLING
-========================================== */
+
+// ==========================================
+// TABLE CELL STYLING
+// ==========================================
 
 const cell = "border border-black p-2 align-top";
 
-/* ==========================================
-   BUYER AND CONSIGNEE DETAILS
-========================================== */
+
+// ==========================================
+// BUYER AND CONSIGNEE
+// ==========================================
 
 function PartyDetails({ title, party }) {
 
@@ -62,43 +69,27 @@ function PartyDetails({ title, party }) {
 
 }
 
-/* ==========================================
-   INVOICE PREVIEW COMPONENT
-========================================== */
 
-export default function InvoicePreview({
-  invoiceData = null,
+// ==========================================
+// INVOICE PRINT LAYOUT
+// ==========================================
+
+function InvoiceDocument({
+  invoice,
+  embedded = false,
 }) {
-
-  const { invoiceId } = useParams();
 
   const navigate = useNavigate();
 
-  /* ==========================================
-     GET INVOICE DATA
-  ========================================== */
-
-  const invoice =
-    invoiceData ?? getInvoiceById(invoiceId);
-
-  if (!invoice) {
-
-    return (
-      <Navigate
-        to="/view-invoices"
-        replace
-      />
-    );
-
-  }
-
-  const company = invoice.companyDetails;
+  const company = invoice.companyDetails || {};
 
   const details = invoice.invoiceDetails || {};
 
-  /* ==========================================
-     INVOICE METADATA
-  ========================================== */
+  const configuredFields = Array.isArray(
+    company.invoice_config?.custom_fields
+  )
+    ? company.invoice_config.custom_fields
+    : [];
 
   const metadata = [
 
@@ -138,26 +129,35 @@ export default function InvoicePreview({
 
     ["Place of Supply", details.placeOfSupply],
 
+    ...Object.entries(invoice.customFields || {}).map(
+      ([key, value]) => [
+
+        configuredFields.find(
+          (field) => field.name === key
+        )?.label || key,
+
+        value,
+
+      ]
+    ),
+
   ];
+
 
   return (
 
     <div className="max-w-[1100px] mx-auto">
 
-      {/* ==========================================
-          PRINT TOOLBAR
-      ========================================== */}
+      {/* PRINT TOOLBAR */}
 
-      {!invoiceData && (
+      {!embedded && (
 
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6 print:hidden">
 
           <button
             type="button"
             onClick={() =>
-              navigate(
-                `/view-invoices/${invoice.companyId}`
-              )
+              navigate(`/view-invoices/${invoice.companyId}`)
             }
             className="flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600"
           >
@@ -170,8 +170,6 @@ export default function InvoicePreview({
 
           <div className="flex gap-3">
 
-            {/* PRINT BUTTON */}
-
             <button
               type="button"
               onClick={() => window.print()}
@@ -183,8 +181,6 @@ export default function InvoicePreview({
               Print
 
             </button>
-
-            {/* SAVE PDF BUTTON */}
 
             <button
               type="button"
@@ -204,9 +200,7 @@ export default function InvoicePreview({
 
       )}
 
-      {/* ==========================================
-          PRINTABLE INVOICE CONTAINER
-      ========================================== */}
+      {/* PRINTABLE INVOICE */}
 
       <div className="overflow-x-auto print:overflow-visible">
 
@@ -215,85 +209,56 @@ export default function InvoicePreview({
           className="mx-auto w-[794px] min-h-[1123px] bg-white text-black p-8 text-[11px] leading-relaxed shadow-sm print:shadow-none"
         >
 
-          {/* INVOICE HEADING */}
-
           <h1 className="text-center text-lg font-bold mb-3">
-
             Tax Invoice
-
           </h1>
 
           <div className="border border-black">
 
-            {/* ==========================================
-                TOP INVOICE DETAILS
-            ========================================== */}
+            {/* TOP INVOICE DETAILS */}
 
             <div className="grid grid-cols-2">
 
-              {/* COMPANY AND PARTY DETAILS */}
-
               <div className="border-r border-black">
 
-                {/* COMPANY DETAILS */}
-
                 <div className="p-3 border-b border-black">
-
-                  {/* COMPANY LOGO */}
 
                   {company.logo && (
 
                     <img
                       src={company.logo}
+                      crossOrigin="anonymous"
                       alt={`${company.name} logo`}
                       className="w-[160px] h-[60px] object-contain object-left mb-3"
                     />
 
                   )}
 
-                  {/* COMPANY NAME */}
-
                   <h2 className="text-sm font-bold">
-
                     {company.name}
-
                   </h2>
 
-                  {/* COMPANY ADDRESS */}
-
                   <p className="whitespace-pre-wrap">
-
                     {company.address}
-
                   </p>
 
-                  {/* COMPANY GSTIN */}
-
                   <p>
-
                     GSTIN: {company.gstin || "-"}
-
                   </p>
-
-                  {/* COMPANY STATE */}
 
                   <p>
 
-                    State: {company.state},
-                    Code: {company.state_code}
+                    State: {company.state || "-"},
+                    Code: {company.state_code || "-"}
 
                   </p>
 
                 </div>
 
-                {/* CONSIGNEE DETAILS */}
-
                 <PartyDetails
                   title="Consignee (Ship To)"
                   party={invoice.consigneeDetails}
                 />
-
-                {/* BUYER DETAILS */}
 
                 <PartyDetails
                   title="Buyer (Bill To)"
@@ -302,9 +267,7 @@ export default function InvoicePreview({
 
               </div>
 
-              {/* ==========================================
-                  INVOICE METADATA
-              ========================================== */}
+              {/* INVOICE METADATA */}
 
               <div className="grid grid-cols-2 content-start">
 
@@ -316,15 +279,11 @@ export default function InvoicePreview({
                   >
 
                     <p className="text-[10px]">
-
                       {label}
-
                     </p>
 
                     <p className="font-semibold break-words">
-
                       {value || "-"}
-
                     </p>
 
                   </div>
@@ -335,9 +294,7 @@ export default function InvoicePreview({
 
             </div>
 
-            {/* ==========================================
-                INVOICE ITEMS TABLE
-            ========================================== */}
+            {/* INVOICE ITEMS TABLE */}
 
             <table className="w-full border-collapse text-[10px]">
 
@@ -356,13 +313,8 @@ export default function InvoicePreview({
                     "Amount",
                   ].map((heading) => (
 
-                    <th
-                      key={heading}
-                      className={cell}
-                    >
-
+                    <th key={heading} className={cell}>
                       {heading}
-
                     </th>
 
                   ))}
@@ -373,74 +325,45 @@ export default function InvoicePreview({
 
               <tbody>
 
-                {/* PRODUCT ROWS */}
-
                 {invoice.items.map((item, index) => (
 
-                  <tr key={item.id}>
-
-                    {/* SERIAL NUMBER */}
+                  <tr key={item.id || index}>
 
                     <td className={cell}>
-
                       {index + 1}
-
                     </td>
 
-                    {/* DESCRIPTION */}
-
                     <td className={cell}>
-
                       {item.description}
-
                     </td>
 
-                    {/* HSN */}
-
                     <td className={cell}>
-
                       {item.hsn}
-
                     </td>
 
-                    {/* QUANTITY */}
-
                     <td className={cell}>
-
                       {item.quantity}
-
                     </td>
 
-                    {/* RATE */}
-
                     <td className={cell}>
-
                       {formatCurrency(item.rate)}
-
                     </td>
 
-                    {/* UNIT */}
-
                     <td className={cell}>
-
                       {item.unit}
-
                     </td>
-
-                    {/* DISCOUNT */}
 
                     <td className={cell}>
-
                       {item.discount}
-
                     </td>
-
-                    {/* AMOUNT */}
 
                     <td className={`${cell} text-right`}>
 
                       {formatCurrency(
-                        calculateItem(item).taxableAmount
+                        Number(
+                          item.taxableAmount ??
+                          calculateItem(item).taxableAmount
+                        )
                       )}
 
                     </td>
@@ -449,11 +372,10 @@ export default function InvoicePreview({
 
                 ))}
 
-                {/* ==========================================
-                    TAX CALCULATION ROWS
-                ========================================== */}
+                {/* TAX ROWS */}
 
                 {[
+
                   [
                     "Taxable Amount",
                     invoice.taxableAmount,
@@ -478,15 +400,11 @@ export default function InvoicePreview({
                       colSpan={7}
                       className={`${cell} text-right`}
                     >
-
                       {label}
-
                     </td>
 
                     <td className={`${cell} text-right`}>
-
                       {formatCurrency(amount)}
-
                     </td>
 
                   </tr>
@@ -501,15 +419,11 @@ export default function InvoicePreview({
                     colSpan={7}
                     className={`${cell} text-right`}
                   >
-
                     Total
-
                   </td>
 
                   <td className={`${cell} text-right`}>
-
                     {formatCurrency(invoice.totalAmount)}
-
                   </td>
 
                 </tr>
@@ -518,29 +432,21 @@ export default function InvoicePreview({
 
             </table>
 
-            {/* ==========================================
-                AMOUNT IN WORDS
-            ========================================== */}
+            {/* AMOUNT IN WORDS */}
 
             <div className="p-3 border-b border-black">
 
               <p>
-
                 Amount Chargeable (in words)
-
               </p>
 
               <p className="font-bold">
-
                 {invoice.amountInWords}
-
               </p>
 
             </div>
 
-            {/* ==========================================
-                HSN AND GST SUMMARY
-            ========================================== */}
+            {/* HSN AND GST SUMMARY */}
 
             <table className="w-full border-collapse text-[10px]">
 
@@ -558,13 +464,8 @@ export default function InvoicePreview({
                     "Total Tax",
                   ].map((heading) => (
 
-                    <th
-                      key={heading}
-                      className={cell}
-                    >
-
+                    <th key={heading} className={cell}>
                       {heading}
-
                     </th>
 
                   ))}
@@ -581,47 +482,39 @@ export default function InvoicePreview({
                     <tr key={index}>
 
                       <td className={cell}>
-
                         {tax.hsn}
-
                       </td>
 
                       <td className={cell}>
-
                         {formatCurrency(tax.taxableAmount)}
-
                       </td>
 
                       <td className={cell}>
-
                         {tax.gstRate}%
-
                       </td>
 
                       <td className={cell}>
-
                         {formatCurrency(tax.cgst)}
-
                       </td>
 
                       <td className={cell}>
-
                         {formatCurrency(tax.sgst)}
-
                       </td>
 
                       <td className={cell}>
-
                         {formatCurrency(tax.igst)}
-
                       </td>
 
                       <td className={cell}>
 
                         {formatCurrency(
-                          tax.cgst +
-                          tax.sgst +
-                          tax.igst
+
+                          Number(tax.cgst || 0) +
+
+                          Number(tax.sgst || 0) +
+
+                          Number(tax.igst || 0)
+
                         )}
 
                       </td>
@@ -635,64 +528,44 @@ export default function InvoicePreview({
 
             </table>
 
-            {/* ==========================================
-                TAX AMOUNT IN WORDS
-            ========================================== */}
+            {/* TAX AMOUNT IN WORDS */}
 
             <div className="p-3 border-b border-black">
 
               <p>
-
                 Tax Amount (in words):
-
               </p>
 
               <p className="font-bold">
-
                 {invoice.taxAmountInWords}
-
               </p>
 
             </div>
 
-            {/* ==========================================
-                DECLARATION AND SIGNATURE
-            ========================================== */}
+            {/* DECLARATION AND SIGNATURE */}
 
             <div className="grid grid-cols-2">
-
-              {/* DECLARATION */}
 
               <div className="p-3 border-r border-black">
 
                 <p className="font-bold underline mb-2">
-
                   Declaration
-
                 </p>
 
                 <p>
-
                   {invoice.declaration}
-
                 </p>
 
               </div>
 
-              {/* AUTHORISED SIGNATORY */}
-
               <div className="p-3 flex flex-col justify-between min-h-[100px] text-right">
 
                 <p className="font-bold">
-
                   For {company.name}
-
                 </p>
 
                 <p>
-
                   Authorised Signatory
-
                 </p>
 
               </div>
@@ -700,8 +573,6 @@ export default function InvoicePreview({
             </div>
 
           </div>
-
-          {/* INVOICE FOOTER */}
 
           <p className="text-center mt-4">
 
@@ -714,6 +585,180 @@ export default function InvoicePreview({
       </div>
 
     </div>
+
+  );
+
+}
+
+
+// ==========================================
+// FETCH SINGLE INVOICE PAGE
+// ==========================================
+
+function InvoicePreviewPage({ invoiceId }) {
+
+  const navigate = useNavigate();
+
+  const [invoice, setInvoice] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState("");
+
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+
+    let active = true;
+
+    const fetchInvoice = async () => {
+
+      setLoading(true);
+      setError("");
+
+      try {
+
+        const response =
+          await invoiceApi.getInvoiceById(invoiceId);
+
+        const invoiceData = readInvoice(response);
+
+        if (active) {
+
+          setInvoice(invoiceData);
+
+        }
+
+      } catch (err) {
+
+        if (active) {
+
+          setError(
+            getApiError(err, "Unable to fetch invoice.")
+          );
+
+        }
+
+      } finally {
+
+        if (active) {
+          setLoading(false);
+        }
+
+      }
+
+    };
+
+    fetchInvoice();
+
+    return () => {
+      active = false;
+    };
+
+  }, [invoiceId, retry]);
+
+
+  if (loading) {
+
+    return (
+
+      <div className="min-h-[400px] flex flex-col items-center justify-center">
+
+        <Loader2
+          size={36}
+          className="animate-spin text-blue-600 mb-4"
+        />
+
+        <p className="text-sm text-slate-500">
+          Loading invoice...
+        </p>
+
+      </div>
+
+    );
+
+  }
+
+  if (error || !invoice) {
+
+    return (
+
+      <div className="p-8 text-center">
+
+        <p role="alert" className="text-sm text-red-500">
+
+          {error || "Invoice not found."}
+
+        </p>
+
+        <div className="mt-5 flex justify-center gap-3">
+
+          <button
+            onClick={() => navigate("/view-invoices")}
+            className="px-4 py-2 border rounded-lg text-sm"
+          >
+            Back to Invoices
+          </button>
+
+          <button
+            onClick={() => setRetry((value) => value + 1)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm"
+          >
+            Retry
+          </button>
+
+        </div>
+
+      </div>
+
+    );
+
+  }
+
+  return (
+
+    <InvoiceDocument invoice={invoice} />
+
+  );
+
+}
+
+
+// ==========================================
+// MAIN EXPORT
+// ==========================================
+
+export default function InvoicePreview({
+  invoiceData = null,
+}) {
+
+  const { invoiceId } = useParams();
+
+  // Hidden preview during Save & Generate:
+  // use the invoice already returned by Django.
+
+  if (invoiceData) {
+
+    return (
+
+      <InvoiceDocument
+        invoice={invoiceData}
+        embedded
+      />
+
+    );
+
+  }
+
+  // Normal preview page:
+  // fetch the saved invoice using its UUID.
+
+  return (
+
+    <InvoicePreviewPage
+      key={invoiceId}
+      invoiceId={invoiceId}
+    />
 
   );
 
