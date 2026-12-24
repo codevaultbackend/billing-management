@@ -1,8 +1,10 @@
 import os
+
 from pathlib import Path
 from datetime import timedelta
 
 import dj_database_url
+
 from dotenv import load_dotenv
 
 
@@ -22,9 +24,13 @@ load_dotenv(BASE_DIR / ".env")
 def env_list(key, default=""):
 
     return [
+
         value.strip()
+
         for value in os.getenv(key, default).split(",")
+
         if value.strip()
+
     ]
 
 
@@ -35,13 +41,20 @@ def env_list(key, default=""):
 SECRET_KEY = os.environ["SECRET_KEY"]
 
 DEBUG = os.getenv(
+
     "DEBUG",
+
     "False"
+
 ).lower() == "true"
 
+
 ALLOWED_HOSTS = env_list(
+
     "ALLOWED_HOSTS",
+
     "localhost,127.0.0.1"
+
 )
 
 
@@ -50,7 +63,9 @@ ALLOWED_HOSTS = env_list(
 # ==========================================
 
 RENDER_EXTERNAL_HOSTNAME = os.getenv(
+
     "RENDER_EXTERNAL_HOSTNAME"
+
 )
 
 if RENDER_EXTERNAL_HOSTNAME:
@@ -68,31 +83,42 @@ if RENDER_EXTERNAL_HOSTNAME:
 
 INSTALLED_APPS = [
 
-    # Django Applications
+    # Django Apps
 
     "django.contrib.admin",
+
     "django.contrib.auth",
+
     "django.contrib.contenttypes",
+
     "django.contrib.sessions",
+
     "django.contrib.messages",
+
     "django.contrib.staticfiles",
 
-    # Third Party Applications
+    # Third Party Apps
 
     "rest_framework",
+
     "rest_framework_simplejwt.token_blacklist",
+
     "corsheaders",
 
     # Cloudinary
 
     "cloudinary_storage",
+
     "cloudinary",
 
-    # Local Applications
+    # Local Apps
 
     "accounts",
+
     "companies",
+
     "invoices",
+
 ]
 
 
@@ -119,6 +145,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
 
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+
 ]
 
 
@@ -136,8 +163,11 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
 
     {
+
         "BACKEND": (
+
             "django.template.backends.django.DjangoTemplates"
+
         ),
 
         "DIRS": [],
@@ -155,8 +185,11 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
 
             ],
+
         },
+
     },
+
 ]
 
 
@@ -168,7 +201,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 # ==========================================
-# DATABASE - SUPABASE POSTGRESQL
+# SUPABASE POSTGRESQL DATABASE
 # ==========================================
 
 DATABASES = {
@@ -184,6 +217,7 @@ DATABASES = {
         ssl_require=True,
 
     )
+
 }
 
 
@@ -195,41 +229,65 @@ AUTH_USER_MODEL = "accounts.User"
 
 
 # ==========================================
-# PASSWORD VALIDATION
+# PASSWORD VALIDATORS
 # ==========================================
 
 AUTH_PASSWORD_VALIDATORS = [
 
     {
+
         "NAME": (
+
             "django.contrib.auth.password_validation."
+
             "UserAttributeSimilarityValidator"
+
         ),
+
     },
 
     {
+
         "NAME": (
+
             "django.contrib.auth.password_validation."
+
             "MinimumLengthValidator"
+
         ),
+
         "OPTIONS": {
+
             "min_length": 8,
+
         },
+
     },
 
     {
+
         "NAME": (
+
             "django.contrib.auth.password_validation."
+
             "CommonPasswordValidator"
+
         ),
+
     },
 
     {
+
         "NAME": (
+
             "django.contrib.auth.password_validation."
+
             "NumericPasswordValidator"
+
         ),
+
     },
+
 ]
 
 
@@ -285,7 +343,7 @@ REST_FRAMEWORK = {
 
 
 # ==========================================
-# JWT AUTHENTICATION
+# JWT CONFIGURATION
 # ==========================================
 
 SIMPLE_JWT = {
@@ -293,10 +351,15 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(
 
         minutes=int(
+
             os.getenv(
+
                 "JWT_ACCESS_TOKEN_LIFETIME",
+
                 "60"
+
             )
+
         )
 
     ),
@@ -304,10 +367,15 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(
 
         days=int(
+
             os.getenv(
+
                 "JWT_REFRESH_TOKEN_LIFETIME",
+
                 "7"
+
             )
+
         )
 
     ),
@@ -332,7 +400,7 @@ SIMPLE_JWT = {
 
 
 # ==========================================
-# FRONTEND CONFIGURATION
+# FRONTEND URL
 # ==========================================
 
 FRONTEND_URL = os.getenv(
@@ -379,7 +447,11 @@ if RENDER_EXTERNAL_HOSTNAME:
 
     if render_origin not in CSRF_TRUSTED_ORIGINS:
 
-        CSRF_TRUSTED_ORIGINS.append(render_origin)
+        CSRF_TRUSTED_ORIGINS.append(
+
+            render_origin
+
+        )
 
 
 # ==========================================
@@ -389,15 +461,21 @@ if RENDER_EXTERNAL_HOSTNAME:
 CLOUDINARY_STORAGE = {
 
     "CLOUD_NAME": os.environ[
+
         "CLOUDINARY_CLOUD_NAME"
+
     ],
 
     "API_KEY": os.environ[
+
         "CLOUDINARY_API_KEY"
+
     ],
 
     "API_SECRET": os.environ[
+
         "CLOUDINARY_API_SECRET"
+
     ],
 
     "SECURE": True,
@@ -415,7 +493,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # ==========================================
-# MEDIA CONFIGURATION
+# MEDIA FILES
 # ==========================================
 
 MEDIA_URL = "/media/"
@@ -424,27 +502,27 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 # ==========================================
-# STORAGE BACKENDS
+# STORAGE CONFIGURATION
 # ==========================================
 
 STORAGES = {
 
-    # Uploaded Images - Cloudinary
-
     "default": {
 
         "BACKEND": (
+
             "cloudinary_storage.storage.MediaCloudinaryStorage"
+
         ),
 
     },
 
-    # Static Files - WhiteNoise
-
     "staticfiles": {
 
         "BACKEND": (
+
             "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
         ),
 
     },
@@ -472,7 +550,7 @@ USE_TZ = True
 
 
 # ==========================================
-# DEFAULT PRIMARY KEY
+# PRIMARY KEY
 # ==========================================
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -495,8 +573,6 @@ CSRF_COOKIE_SAMESITE = "Lax"
 
 if not DEBUG:
 
-    # Render Reverse Proxy
-
     SECURE_PROXY_SSL_HEADER = (
 
         "HTTP_X_FORWARDED_PROTO",
@@ -505,18 +581,22 @@ if not DEBUG:
 
     )
 
-    # HTTPS Configuration
-
     SECURE_SSL_REDIRECT = True
 
     SESSION_COOKIE_SECURE = True
 
     CSRF_COOKIE_SECURE = True
 
-    # HTTP Strict Transport Security
-
     SECURE_HSTS_SECONDS = int(
-        os.getenv("SECURE_HSTS_SECONDS", "3600")
+
+        os.getenv(
+
+            "SECURE_HSTS_SECONDS",
+
+            "3600"
+
+        )
+
     )
 
     SECURE_HSTS_INCLUDE_SUBDOMAINS = False
@@ -539,10 +619,15 @@ LOGGING = {
         "standard": {
 
             "format": (
+
                 "{asctime} "
+
                 "{levelname} "
+
                 "{name} "
+
                 "{message}"
+
             ),
 
             "style": "{",
@@ -586,3 +671,44 @@ LOGGING = {
     },
 
 }
+
+
+# ==========================================
+# GOOGLE SHEETS CONFIGURATION
+# ==========================================
+
+GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv(
+
+    "GOOGLE_SERVICE_ACCOUNT_FILE",
+
+    ""
+
+).strip()
+
+
+GOOGLE_SHEETS_SYNC_ON_SAVE = os.getenv(
+
+    "GOOGLE_SHEETS_SYNC_ON_SAVE",
+
+    "False"
+
+).lower() == "true"
+
+
+GOOGLE_SHEETS_TIMEOUT = max(
+
+    1,
+
+    int(
+
+        os.getenv(
+
+            "GOOGLE_SHEETS_TIMEOUT",
+
+            "5"
+
+        )
+
+    )
+
+)

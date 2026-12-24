@@ -1,3 +1,4 @@
+from django.core.validators import RegexValidator
 from django.db import models
 
 
@@ -42,6 +43,27 @@ class Company(models.Model):
         blank=True
     )
 
+    # ==========================================
+    # GOOGLE SHEETS CONFIGURATION
+    # ==========================================
+
+    google_sheet_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        validators=[
+            RegexValidator(
+                regex=r"^[A-Za-z0-9_-]+$",
+                message="Enter spreadsheet ID, not the full URL."
+            )
+        ],
+        help_text="Google Spreadsheet ID between /d/ and /edit."
+    )
+
+    # ==========================================
+    # COMPANY STATUS
+    # ==========================================
+
     is_active = models.BooleanField(
         default=True
     )
@@ -63,6 +85,18 @@ class Company(models.Model):
         verbose_name = "Company"
 
         verbose_name_plural = "Companies"
+
+        constraints = [
+
+            models.UniqueConstraint(
+                fields=["google_sheet_id"],
+                condition=~models.Q(
+                    google_sheet_id=""
+                ),
+                name="unique_configured_google_sheet"
+            )
+
+        ]
 
     def __str__(self):
 

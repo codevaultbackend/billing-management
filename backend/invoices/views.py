@@ -1,3 +1,9 @@
+import logging
+
+from functools import partial
+
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
@@ -20,6 +26,46 @@ from .serializers import (
 from .services import next_invoice_number
 
 
+logger = logging.getLogger(__name__)
+
+
+# ==========================================
+# GOOGLE SHEETS SYNCHRONIZATION
+# ==========================================
+
+def try_sync_after_commit(invoice):
+
+    try:
+
+        from .google_sheets import sync_invoice
+
+        sync_invoice(invoice.pk)
+
+        invoice.refresh_from_db(
+
+            fields=[
+
+                "sheet_sync_status",
+
+                "sheet_synced_at"
+
+            ]
+
+        )
+
+    except Exception as exc:
+
+        logger.warning(
+
+            "Invoice Sheets sync did not complete: %s (%s)",
+
+            invoice.pk,
+
+            type(exc).__name__
+
+        )
+
+
 # ==========================================
 # INVOICE FILTER VALIDATION
 # ==========================================
@@ -27,14 +73,21 @@ from .services import next_invoice_number
 class InvoiceFilters(serializers.Serializer):
 
     company = serializers.IntegerField(
+
         min_value=1,
+
         required=False
+
     )
 
     search = serializers.CharField(
+
         required=False,
+
         allow_blank=True,
+
         max_length=200
+
     )
 
     from_date = serializers.DateField(
@@ -48,13 +101,19 @@ class InvoiceFilters(serializers.Serializer):
     def validate(self, attrs):
 
         if (
+
             attrs.get("from_date")
+
             and attrs.get("to_date")
+
             and attrs["from_date"] > attrs["to_date"]
+
         ):
 
             raise serializers.ValidationError(
+
                 "From date cannot be after to date."
+
             )
 
         return attrs
@@ -97,7 +156,9 @@ class InvoiceListCreateView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    # ==========================================
     # CREATE INVOICE
+    # ==========================================
 
     def post(self, request):
 
@@ -113,7 +174,26 @@ class InvoiceListCreateView(APIView):
             raise_exception=True
         )
 
+        # Save invoice in database first
+
         invoice = serializer.save()
+
+        # Optional Google Sheets synchronization
+        # Only after successful database commit
+
+        if settings.GOOGLE_SHEETS_SYNC_ON_SAVE:
+
+            transaction.on_commit(
+
+                partial(
+
+                    try_sync_after_commit,
+
+                    invoice
+
+                )
+
+            )
 
         return Response({
 
@@ -125,12 +205,16 @@ class InvoiceListCreateView(APIView):
 
         }, status=status.HTTP_201_CREATED)
 
+    # ==========================================
     # FETCH INVOICES
+    # ==========================================
 
     def get(self, request):
 
         filters = InvoiceFilters(
+
             data=request.query_params
+
         )
 
         filters.is_valid(
@@ -146,12 +230,17 @@ class InvoiceListCreateView(APIView):
         if "company" in data:
 
             get_object_or_404(
+
                 Company,
+
                 pk=data["company"]
+
             )
 
             invoices = invoices.filter(
+
                 company_id=data["company"]
+
             )
 
         # Search Filter
@@ -170,18 +259,24 @@ class InvoiceListCreateView(APIView):
 
             )
 
-        # Date Filter
+        # From Date Filter
 
         if "from_date" in data:
 
             invoices = invoices.filter(
+
                 invoice_date__gte=data["from_date"]
+
             )
+
+        # To Date Filter
 
         if "to_date" in data:
 
             invoices = invoices.filter(
+
                 invoice_date__lte=data["to_date"]
+
             )
 
         # Pagination
@@ -257,7 +352,9 @@ class NextInvoiceNumberView(APIView):
         )
 
         company_id = field.run_validation(
+
             request.query_params.get("company")
+
         )
 
         company = get_object_or_404(

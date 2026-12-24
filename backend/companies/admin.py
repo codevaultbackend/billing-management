@@ -1,7 +1,49 @@
+from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
 
 from .models import Company
+
+
+# ==========================================
+# COMPANY ADMIN FORM
+# ==========================================
+
+class CompanyAdminForm(forms.ModelForm):
+
+    class Meta:
+
+        model = Company
+
+        fields = "__all__"
+
+    def clean_google_sheet_id(self):
+
+        sheet_id = (
+            self.cleaned_data.get("google_sheet_id") or ""
+        ).strip()
+
+        if sheet_id:
+
+            from invoices.models import Invoice
+
+            used = Invoice.objects.filter(
+                sheet_spreadsheet_id=sheet_id
+            )
+
+            if self.instance.pk:
+
+                used = used.exclude(
+                    company_id=self.instance.pk
+                )
+
+            if used.exists():
+
+                raise forms.ValidationError(
+                    "This spreadsheet is reserved by another company."
+                )
+
+        return sheet_id
 
 
 # ==========================================
@@ -11,6 +53,8 @@ from .models import Company
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
 
+    form = CompanyAdminForm
+
     list_display = (
         "id",
         "logo_preview",
@@ -18,6 +62,7 @@ class CompanyAdmin(admin.ModelAdmin):
         "company_code",
         "gstin",
         "state",
+        "sheet_configured",
         "is_active",
         "created_at",
     )
@@ -45,6 +90,7 @@ class CompanyAdmin(admin.ModelAdmin):
 
     readonly_fields = (
         "logo_preview",
+        "open_sheet",
         "created_at",
         "updated_at",
     )
@@ -89,6 +135,24 @@ class CompanyAdmin(admin.ModelAdmin):
         ),
 
         (
+            "Google Sheets Integration",
+            {
+                "fields": (
+                    "google_sheet_id",
+                    "open_sheet",
+                ),
+
+                "description": (
+                    "Enter the Google Spreadsheet ID. "
+                    "Make sure the spreadsheet is shared "
+                    "with the service account as Editor. "
+                    "Previously reserved invoice destinations "
+                    "remain unchanged."
+                ),
+            },
+        ),
+
+        (
             "Company Status",
             {
                 "fields": (
@@ -108,10 +172,14 @@ class CompanyAdmin(admin.ModelAdmin):
         ),
     )
 
+    # ==========================================
+    # COMPANY LOGO PREVIEW
+    # ==========================================
+
     @admin.display(description="Logo")
     def logo_preview(self, obj):
 
-        if obj.logo:
+        if obj and obj.logo:
 
             return format_html(
                 '<img src="{}" style="width:100px; '
@@ -121,3 +189,35 @@ class CompanyAdmin(admin.ModelAdmin):
             )
 
         return "No Logo"
+
+    # ==========================================
+    # GOOGLE SHEET CONFIGURATION STATUS
+    # ==========================================
+
+    @admin.display(
+        description="Sheet Configured",
+        boolean=True
+    )
+    def sheet_configured(self, obj):
+
+        return bool(obj.google_sheet_id)
+
+    # ==========================================
+    # OPEN GOOGLE SPREADSHEET
+    # ==========================================
+
+    @admin.display(description="Google Spreadsheet")
+    def open_sheet(self, obj):
+
+        if obj and obj.google_sheet_id:
+
+            return format_html(
+                '<a href="https://docs.google.com/'
+                'spreadsheets/d/{}/edit" '
+                'target="_blank" '
+                'rel="noopener noreferrer">'
+                'Open Google Sheet</a>',
+                obj.google_sheet_id
+            )
+
+        return "Not Configured"
