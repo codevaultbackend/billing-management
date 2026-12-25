@@ -2,7 +2,7 @@ from uuid import UUID
 
 from django.core.management.base import (
     BaseCommand,
-    CommandError
+    CommandError,
 )
 
 from django.db.models import F
@@ -12,7 +12,7 @@ from companies.models import Company
 from invoices.google_sheets import (
     build_client,
     safe_error,
-    sync_invoice
+    sync_invoice,
 )
 
 from invoices.models import Invoice
@@ -21,8 +21,8 @@ from invoices.models import Invoice
 class Command(BaseCommand):
 
     help = (
-        "Check Google Sheets connectivity and "
-        "synchronize pending or failed invoices."
+        "Check Sheets access, retry exports or "
+        "backfill clickable invoice detail tabs."
     )
 
     # ==========================================
@@ -47,6 +47,11 @@ class Command(BaseCommand):
             action="store_true"
         )
 
+        parser.add_argument(
+            "--backfill-details",
+            action="store_true"
+        )
+
     # ==========================================
     # MAIN COMMAND HANDLER
     # ==========================================
@@ -57,90 +62,128 @@ class Command(BaseCommand):
 
         invoice_id = options["invoice_id"]
 
+        check = options["check"]
+
+        backfill = options["backfill_details"]
+
+        # VALIDATE ARGUMENTS
+
         if limit < 1:
 
             raise CommandError(
                 "--limit must be greater than zero."
             )
 
-        if options["check"] and invoice_id:
+        if check and (
+            invoice_id
+            or backfill
+        ):
 
             raise CommandError(
-                "Use --check and --invoice-id separately."
+                "Use --check separately."
+            )
+
+        if backfill and invoice_id:
+
+            raise CommandError(
+                "Use --backfill-details and "
+                "--invoice-id separately."
             )
 
         # ==========================================
-        # SYNC SPECIFIC INVOICE
+        # FETCH INVOICE QUEUE
         # ==========================================
 
-        if not options["check"] and invoice_id:
+        if not check:
 
-            invoice = Invoice.objects.filter(
+            # SPECIFIC INVOICE SYNC
 
-                pk=invoice_id
+            if invoice_id:
 
-            ).first()
+                invoice = Invoice.objects.filter(
 
-            if invoice is None:
+                    pk=invoice_id
 
-                raise CommandError(
-                    "Invoice ID does not exist."
-                )
+                ).first()
 
-            if (
-                invoice.sheet_sync_status
-                == Invoice.SheetSyncStatus.SYNCED
-            ):
+                if invoice is None:
 
-                self.stdout.write(
+                    raise CommandError(
+                        "Invoice ID does not exist."
+                    )
 
-                    self.style.SUCCESS(
-                        "Invoice already synced."
+                if (
+
+                    invoice.sheet_sync_status
+                    == Invoice.SheetSyncStatus.SYNCED
+
+                    and invoice.sheet_detail_linked_at
+                    is not None
+
+                ):
+
+                    self.stdout.write(
+
+                        self.style.SUCCESS(
+
+                            "Invoice already synced "
+                            "with detail tab."
+
+                        )
+
+                    )
+
+                    return
+
+                Invoice.objects.filter(
+
+                    pk=invoice_id,
+
+                    sheet_sync_status=(
+                        Invoice.SheetSyncStatus.NOT_REQUESTED
+                    ),
+
+                ).update(
+
+                    sheet_sync_status=(
+                        Invoice.SheetSyncStatus.PENDING
                     )
 
                 )
 
-                return
-
-            Invoice.objects.filter(
-
-                pk=invoice_id,
-
-                sheet_sync_status=(
-                    Invoice.SheetSyncStatus.NOT_REQUESTED
+                queue = Invoice.objects.filter(
+                    pk=invoice_id
                 )
 
-            ).update(
+            # BACKFILL OLD SYNCED INVOICES
 
-                sheet_sync_status=(
-                    Invoice.SheetSyncStatus.PENDING
+            elif backfill:
+
+                queue = Invoice.objects.filter(
+
+                    sheet_sync_status=(
+                        Invoice.SheetSyncStatus.SYNCED
+                    ),
+
+                    sheet_detail_linked_at__isnull=True,
+
                 )
 
-            )
+            # NORMAL PENDING / FAILED EXPORTS
 
-        # ==========================================
-        # FETCH PENDING AND FAILED INVOICES
-        # ==========================================
+            else:
 
-        queue = Invoice.objects.filter(
+                queue = Invoice.objects.filter(
 
-            sheet_sync_status__in=[
+                    sheet_sync_status__in=[
 
-                Invoice.SheetSyncStatus.PENDING,
+                        Invoice.SheetSyncStatus.PENDING,
 
-                Invoice.SheetSyncStatus.FAILED,
+                        Invoice.SheetSyncStatus.FAILED,
 
-            ]
+                    ]
 
-        )
-
-        if invoice_id:
-
-            queue = queue.filter(
-                pk=invoice_id
-            )
-
-        if not options["check"]:
+                )
 
             ids = list(
 
@@ -148,7 +191,9 @@ class Command(BaseCommand):
 
                     F(
                         "sheet_sync_attempted_at"
-                    ).asc(nulls_first=True),
+                    ).asc(
+                        nulls_first=True
+                    ),
 
                     "created_at",
 
@@ -158,7 +203,7 @@ class Command(BaseCommand):
 
                     "pk",
 
-                    flat=True
+                    flat=True,
 
                 )[:limit]
 
@@ -169,7 +214,9 @@ class Command(BaseCommand):
                 self.stdout.write(
 
                     self.style.SUCCESS(
-                        "No pending or failed invoices."
+
+                        "No matching invoices to sync."
+
                     )
 
                 )
@@ -193,17 +240,17 @@ class Command(BaseCommand):
         try:
 
             # ==========================================
-            # CONNECTIVITY CHECK
+            # CHECK CONNECTIVITY
             # ==========================================
 
-            if options["check"]:
+            if check:
 
                 self.check_spreadsheets(client)
 
                 return
 
             # ==========================================
-            # PROCESS INVOICES
+            # SYNCHRONIZE INVOICES
             # ==========================================
 
             success = 0
@@ -222,7 +269,9 @@ class Command(BaseCommand):
                     self.stdout.write(
 
                         self.style.SUCCESS(
-                            f"{pk}: synced"
+
+                            f"{pk}: synced with detail tab"
+
                         )
 
                     )
@@ -274,7 +323,9 @@ class Command(BaseCommand):
 
             is_active=True
 
-        ).order_by("name")
+        ).order_by(
+            "name"
+        )
 
         for company in companies:
 
@@ -296,9 +347,11 @@ class Command(BaseCommand):
 
                     spreadsheetId=company.google_sheet_id,
 
-                    fields="properties(title)"
+                    fields="properties(title)",
 
-                ).execute(num_retries=0)
+                ).execute(
+                    num_retries=0
+                )
 
                 self.stdout.write(
 
@@ -324,7 +377,8 @@ class Command(BaseCommand):
 
             raise CommandError(
 
-                "Some company spreadsheets are not reachable."
+                "Some company spreadsheets "
+                "are not reachable."
 
             )
 
@@ -333,7 +387,8 @@ class Command(BaseCommand):
             self.style.SUCCESS(
 
                 "Read check complete. "
-                "A test invoice is required to verify write access."
+                "A test invoice is required "
+                "to verify write access."
 
             )
 
