@@ -54,22 +54,17 @@ export default function InvoiceItems({
   return (
     <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5">
 
-      <div className="flex items-center justify-between gap-3 mb-5">
+      {/* SECTION HEADING */}
+
+      <div className="mb-5">
 
         <h2 className="text-lg font-semibold">
           Invoice Items
         </h2>
 
-        <button
-          type="button"
-          onClick={addItem}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm"
-        >
-          <Plus size={17} />
-          Add Item
-        </button>
-
       </div>
+
+      {/* INVOICE ITEMS TABLE */}
 
       <div className="overflow-x-auto">
 
@@ -115,9 +110,13 @@ export default function InvoiceItems({
                   className="border-b border-slate-100 dark:border-slate-800"
                 >
 
+                  {/* SERIAL NUMBER */}
+
                   <td className="p-2 text-sm">
                     {index + 1}
                   </td>
+
+                  {/* DESCRIPTION */}
 
                   <td className="p-2 min-w-[200px]">
 
@@ -137,6 +136,8 @@ export default function InvoiceItems({
 
                   </td>
 
+                  {/* HSN/SAC */}
+
                   <td className="p-2">
 
                     <input
@@ -144,11 +145,17 @@ export default function InvoiceItems({
                       placeholder="HSN"
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "hsn", e.target.value)
+                        updateItem(
+                          item.id,
+                          "hsn",
+                          e.target.value
+                        )
                       }
                     />
 
                   </td>
+
+                  {/* QUANTITY */}
 
                   <td className="p-2">
 
@@ -160,11 +167,17 @@ export default function InvoiceItems({
                       value={item.quantity}
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "quantity", e.target.value)
+                        updateItem(
+                          item.id,
+                          "quantity",
+                          e.target.value
+                        )
                       }
                     />
 
                   </td>
+
+                  {/* RATE */}
 
                   <td className="p-2">
 
@@ -177,11 +190,17 @@ export default function InvoiceItems({
                       placeholder="0.00"
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "rate", e.target.value)
+                        updateItem(
+                          item.id,
+                          "rate",
+                          e.target.value
+                        )
                       }
                     />
 
                   </td>
+
+                  {/* UNIT */}
 
                   <td className="p-2">
 
@@ -189,7 +208,11 @@ export default function InvoiceItems({
                       value={item.unit}
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "unit", e.target.value)
+                        updateItem(
+                          item.id,
+                          "unit",
+                          e.target.value
+                        )
                       }
                     >
                       <option>Nos</option>
@@ -204,6 +227,8 @@ export default function InvoiceItems({
 
                   </td>
 
+                  {/* DISCOUNT */}
+
                   <td className="p-2">
 
                     <input
@@ -214,11 +239,17 @@ export default function InvoiceItems({
                       value={item.discount}
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "discount", e.target.value)
+                        updateItem(
+                          item.id,
+                          "discount",
+                          e.target.value
+                        )
                       }
                     />
 
                   </td>
+
+                  {/* GST RATE */}
 
                   <td className="p-2">
 
@@ -231,24 +262,36 @@ export default function InvoiceItems({
                       value={item.gstRate}
                       className={inputClass}
                       onChange={(e) =>
-                        updateItem(item.id, "gstRate", e.target.value)
+                        updateItem(
+                          item.id,
+                          "gstRate",
+                          e.target.value
+                        )
                       }
                     />
 
                   </td>
 
+                  {/* AMOUNT */}
+
                   <td className="p-2 text-sm font-semibold whitespace-nowrap">
 
-                    {formatCurrency(result.taxableAmount)}
+                    {formatCurrency(
+                      result.taxableAmount
+                    )}
 
                   </td>
+
+                  {/* REMOVE ITEM */}
 
                   <td className="p-2">
 
                     <button
                       type="button"
                       disabled={items.length === 1}
-                      onClick={() => removeItem(item.id)}
+                      onClick={() =>
+                        removeItem(item.id)
+                      }
                       className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-30"
                       aria-label="Remove item"
                     >
@@ -264,6 +307,24 @@ export default function InvoiceItems({
           </tbody>
 
         </table>
+
+      </div>
+
+      {/* ADD ITEM BUTTON - BOTTOM LEFT */}
+
+      <div className="flex justify-start mt-4">
+
+        <button
+          type="button"
+          onClick={addItem}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm transition-colors"
+        >
+
+          <Plus size={17} />
+
+          Add Item
+
+        </button>
 
       </div>
 
